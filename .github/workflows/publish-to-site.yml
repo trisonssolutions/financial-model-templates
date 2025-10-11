@@ -1,0 +1,52 @@
+name: Publish Artifacts to Site
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'build/**'
+      - 'tools/**'
+      - 'python-helpers/**'
+      - 'data/**'
+      - '.github/workflows/build-artifacts.yml'
+      - '.github/workflows/publish-to-site.yml'
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: requirements.txt
+      - name: Install deps and build
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          python tools/build_cashflow_from_csv.py --input data/revenue.csv --outdir build
+      - name: Checkout site repo
+        uses: actions/checkout@v4
+        with:
+          repository: trisonssolutions/trisonssolutions.com
+          token: ${{ secrets.SITE_PUSH_TOKEN }}
+          path: site
+      - name: Copy artifacts into site assets
+        run: |
+          mkdir -p site/assets/featured/Financial-Model-Templates
+          cp -r build/* site/assets/featured/Financial-Model-Templates/
+      - name: Commit and push
+        working-directory: site
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git status --porcelain | grep -q .; then
+            git add assets/featured/Financial-Model-Templates
+            git commit -m "chore(artifacts): update Financial-Model-Templates build [skip ci]"
+            git push
+          else
+            echo "No changes to commit."
+
