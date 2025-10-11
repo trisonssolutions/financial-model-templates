@@ -1,0 +1,35 @@
+name: Build Cashflow Artifacts
+
+on:
+  push:
+    paths:
+      - 'tools/**'
+      - 'python-helpers/**'
+      - 'data/**'
+      - 'requirements.txt'
+      - '.github/workflows/build-artifacts.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: requirements.txt
+      - name: Install deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Build cashflow schedule
+        run: |
+          python tools/build_cashflow_from_csv.py --input data/revenue.csv --outdir build
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cashflow-artifacts
+          path: build/
+
